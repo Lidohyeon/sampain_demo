@@ -57,11 +57,19 @@ export function CardForm({
     try {
       setSaving(true)
       setError('')
-      const id = save
-        ? await save(details.data, data.get('consent') === 'on')
-        : saveMine(activity, details.data).id
+      const card = save
+        ? {
+            activity: activity.id,
+            id: await save(details.data, data.get('consent') === 'on'),
+          }
+        : await saveMine(activity, details.data)
       if (!mounted.current) return
-      navigate('/' + activity.id + '/cards/' + id, { replace: true })
+      navigate(
+        card.activity === activity.id
+          ? '/' + card.activity + '/cards/' + card.id
+          : '/' + card.activity + '/room',
+        { replace: true },
+      )
     } catch (cause) {
       if (!mounted.current) return
       setSaving(false)

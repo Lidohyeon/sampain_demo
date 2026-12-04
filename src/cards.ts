@@ -185,16 +185,35 @@ export function readMine(activity: Activity): Card | undefined {
   localStorage.removeItem(key(activity))
 }
 
-export function saveMine(activity: Activity, details: Details): Card {
-  const existing = readMine(activity)
-  if (existing) return existing
-  const card = cardSchema.parse({
-    ...details,
-    activity: activity.id,
-    id: crypto.randomUUID(),
-    color: colors[Math.floor(Math.random() * colors.length)],
-    createdAt: new Date().toISOString(),
-  })
-  localStorage.setItem(key(activity), JSON.stringify(card))
-  return card
+export function firstLocalCard() {
+  return activities
+    .map(readMine)
+    .filter((card) => card !== undefined)
+    .sort(
+      (a, b) =>
+        Date.parse(a.createdAt) - Date.parse(b.createdAt) ||
+        a.id.localeCompare(b.id),
+    )[0]
+}
+
+export async function saveMine(
+  activity: Activity,
+  details: Details,
+): Promise<Card> {
+  function save() {
+    const existing = firstLocalCard()
+    if (existing) return existing
+    const card = cardSchema.parse({
+      ...details,
+      activity: activity.id,
+      id: crypto.randomUUID(),
+      color: colors[Math.floor(Math.random() * colors.length)],
+      createdAt: new Date().toISOString(),
+    })
+    localStorage.setItem(key(activity), JSON.stringify(card))
+    return card
+  }
+  return navigator.locks
+    ? navigator.locks.request('card-demo-save', save)
+    : save()
 }

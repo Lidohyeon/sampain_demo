@@ -8,7 +8,13 @@ import {
 import { activities } from './cards'
 import { Header, Home, Room, Detail } from './screens'
 import { CardForm } from './CardForm'
-import { ClosedEvent, createCard, fetchRoom, type Snapshot } from './shared'
+import {
+  ClosedEvent,
+  createCard,
+  fetchRoom,
+  membershipSignal,
+  type Snapshot,
+} from './shared'
 
 type State =
   | { kind: 'loading' }
@@ -58,12 +64,22 @@ export default function SharedEvent({
       }
     }
     void update()
-    // Preserve in-progress form input when the user briefly switches apps.
-    if (screen !== 'new') window.addEventListener('focus', update)
+    const signal = membershipSignal(event)
+    const channel =
+      typeof BroadcastChannel === 'undefined'
+        ? undefined
+        : new BroadcastChannel(signal)
+    channel?.addEventListener('message', update)
+    window.addEventListener(signal, update)
+    window.addEventListener('focus', update)
+    window.addEventListener('pageshow', update)
     return () => {
       active = false
       clearTimeout(expiry)
+      channel?.close()
+      window.removeEventListener(signal, update)
       window.removeEventListener('focus', update)
+      window.removeEventListener('pageshow', update)
     }
   }, [event, activity, pathname, screen, attempt])
   let content
@@ -98,7 +114,9 @@ export default function SharedEvent({
       if (info?.mine) owned[a.id] = { id: info.mine }
     }
     const mine = activity && owned[activity.id]
-    if (screen === 'home')
+    if (state.data.ownActivity && state.data.ownActivity !== activity?.id)
+      content = <Navigate replace to={'/' + state.data.ownActivity + '/room'} />
+    else if (screen === 'home')
       content = (
         <Home
           activity={selected}
@@ -134,7 +152,14 @@ export default function SharedEvent({
   }
   return (
     <>
-      <Header shared />
+      <Header
+        shared
+        ownActivity={
+          state.kind === 'ready'
+            ? (state.data.ownActivity ?? undefined)
+            : undefined
+        }
+      />
       {content}
     </>
   )

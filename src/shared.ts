@@ -27,6 +27,7 @@ const room = z.object({
   mine: z.uuid().nullable(),
 })
 const snapshotSchema = z.object({
+  ownActivity: z.enum(['board', 'esports', 'gallery']).nullable(),
   serverNow: z.iso.datetime({ offset: true }),
   endsAt: z.iso.datetime({ offset: true }),
   rooms: z.object({
@@ -80,6 +81,20 @@ export async function fetchRoom(event: string, activity?: Activity) {
   if (error) failed(error.message)
   return snapshotSchema.parse(data)
 }
+export function membershipSignal(event: string) {
+  return 'card-membership:' + event
+}
+
+function refreshMembership(event: string) {
+  const signal = membershipSignal(event)
+  window.dispatchEvent(new Event(signal))
+  if (typeof BroadcastChannel !== 'undefined') {
+    const channel = new BroadcastChannel(signal)
+    channel.postMessage('refresh')
+    channel.close()
+  }
+}
+
 export async function createCard(
   event: string,
   activity: Activity,
@@ -93,6 +108,12 @@ export async function createCard(
     p_details: details,
     p_consent: consent,
   })
+  if (error?.message === 'ACTIVITY_LOCKED') {
+    refreshMembership(event)
+    throw new Error('이미 명함을 만든 활동 방으로 이동합니다.')
+  }
   if (error) failed(error.message)
-  return z.uuid().parse(data)
+  const id = z.uuid().parse(data)
+  refreshMembership(event)
+  return id
 }

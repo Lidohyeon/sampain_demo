@@ -3,7 +3,11 @@ import { test, expect, type Page } from '@playwright/test'
 const entry = '/?event=40c9d1dd-8023-44c7-af4b-4337972c360b'
 const card = '91bdcaef-14ef-486a-9e44-2da0bc8a4f1c'
 
-async function serveEvent(page: Page, remaining = 300_000) {
+async function serveEvent(
+  page: Page,
+  remaining = 300_000,
+  boardJoined = () => false,
+) {
   let signups = 0
   await page.route('https://*.supabase.co/**', async (route) => {
     const path = new URL(route.request().url()).pathname
@@ -23,7 +27,8 @@ async function serveEvent(page: Page, remaining = 300_000) {
       const now = Date.now()
       return route.fulfill({
         json: {
-          rooms: {},
+          ownActivity: boardJoined() ? 'board' : null,
+          rooms: boardJoined() ? { board: { count: 1, mine: card } } : {},
           cards: [],
           serverNow: new Date(now).toISOString(),
           endsAt: new Date(now + remaining).toISOString(),
@@ -85,14 +90,18 @@ test('화면 파일 다운로드 실패 후 같은 행사로 다시 들어간다
   await expect(page).toHaveURL(/gallery\/new$/)
 })
 
-test('저장 응답이 늦어도 새로 선택한 활동을 유지한다', async ({ page }) => {
-  await serveEvent(page)
+test('다른 활동을 고르는 중 첫 명함 저장이 끝나면 작성했던 활동 방으로 이동한다', async ({
+  page,
+}) => {
+  let joined = false
+  await serveEvent(page, 300_000, () => joined)
   let resume = () => {}
   const pending = new Promise<void>((resolve) => {
     resume = resolve
   })
   await page.route('**/rpc/favelt_save', async (route) => {
     await pending
+    joined = true
     await route.fulfill({ json: card })
   })
   await page.goto(entry + '#/board/new')
@@ -112,11 +121,6 @@ test('저장 응답이 늦어도 새로 선택한 활동을 유지한다', async
   const done = page.waitForResponse('**/rpc/favelt_save')
   resume()
   await (await done).finished()
-  await page.evaluate(
-    () =>
-      new Promise<void>((r) =>
-        requestAnimationFrame(() => requestAnimationFrame(() => r())),
-      ),
-  )
-  await expect(page.getByRole('radio', { name: /전시회/ })).toBeChecked()
+  await expect(page).toHaveURL(/board\/room$/)
+  await expect(page.getByRole('link', { name: '내 활동 방' })).toBeVisible()
 })

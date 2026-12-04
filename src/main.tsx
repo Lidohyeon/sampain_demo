@@ -22,7 +22,7 @@ import './style.css'
 import {
   activities,
   examples,
-  readMine,
+  firstLocalCard,
   type Activity,
   type Card,
 } from './cards'
@@ -99,15 +99,18 @@ function App() {
   useEffect(() => {
     window.scrollTo(0, 0)
   }, [location.pathname])
-  const owned: Owned = {}
+  let mine: Card | undefined
   try {
-    for (const a of activities) owned[a.id] = readMine(a)
+    mine = firstLocalCard()
   } catch {
     /* Browsing examples remains available when browser storage is disabled. */
   }
+  const owned: Owned = mine ? { [mine.activity]: mine } : {}
+  if (mine && location.pathname.split('/')[1] !== mine.activity)
+    return <Navigate replace to={'/' + mine.activity + '/room'} />
   return (
     <>
-      <Header />
+      <Header ownActivity={mine?.activity} />
       <Routes>
         <Route path="/" element={<HomeRoute owned={owned} />} />
         <Route

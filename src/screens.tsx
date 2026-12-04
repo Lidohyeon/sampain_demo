@@ -26,13 +26,22 @@ export function ActivityIcon({
   const Icon = activityIcons[activity.id]
   return <Icon size={size} aria-hidden="true" />
 }
-export function Header({ shared = false }: { shared?: boolean }) {
+export function Header({
+  shared = false,
+  ownActivity,
+}: {
+  shared?: boolean
+  ownActivity?: Activity['id']
+}) {
   return (
     <header className="top">
       <div className="bar">
-        <Link className="home-link" to="/">
+        <Link
+          className="home-link"
+          to={ownActivity ? '/' + ownActivity + '/room' : '/'}
+        >
           <Layers2 size={20} aria-hidden="true" />
-          활동 선택
+          {ownActivity ? '내 활동 방' : '활동 선택'}
         </Link>
         <span className="demo-label">
           <span />
@@ -179,7 +188,6 @@ export function Room({
 }) {
   return (
     <main className="page room">
-      <Back to={'/?activity=' + activity.id}>활동 바꾸기</Back>
       <div className="room-head">
         <div>
           <h1>{activity.name}</h1>
