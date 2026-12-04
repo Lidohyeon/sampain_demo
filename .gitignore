@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.vercel/
+.env*
+.taste-skill/
+test-results/
+playwright-report/
+.DS_Store
