@@ -12,6 +12,7 @@
     "preview": "vite preview",
     "test": "playwright test",
     "event:open": "node --env-file=.env.operator scripts/event.mjs open",
+    "event:csv": "node --env-file=.env.operator scripts/event.mjs csv",
     "event:export": "node --env-file=.env.operator scripts/event.mjs export"
   },
   "dependencies": {

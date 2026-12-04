@@ -44,10 +44,47 @@ function excelText(value) {
   )
 }
 
+function csvCell(value) {
+  // A quoted CSV field can still be evaluated as a formula by spreadsheet apps.
+  const text = /^(?:[\t\r\n]|\s*[=+@\-＝＋＠－])/.test(value)
+    ? "'" + value
+    : value
+  return '"' + text.replaceAll('"', '""') + '"'
+}
+
+async function writeVerifiedWorkbook(handle, tmp, rows) {
+  const book = new ExcelJS.Workbook()
+  const sheet = book.addWorksheet('활동 명함', {
+    views: [{ state: 'frozen', ySplit: 1 }],
+  })
+  sheet.addRow(headers)
+  for (const row of rows) sheet.addRow(row.map(excelText))
+  sheet.columns.forEach((column, i) => {
+    column.width = [14, 18, 42, 32, 40, 14, 28, 14, 28, 14, 28, 24, 24][i]
+  })
+  sheet.getRow(1).font = { bold: true }
+  sheet.autoFilter = { from: 'A1', to: 'M1' }
+  await handle.writeFile(await book.xlsx.writeBuffer())
+  await handle.sync()
+  const checked = new ExcelJS.Workbook()
+  await checked.xlsx.load(await readFile(tmp))
+  const result = checked.worksheets[0]
+  if (result.rowCount !== rows.length + 1)
+    throw new Error('엑셀 행 수 검증 실패')
+  for (const [n, row] of [headers, ...rows].entries()) {
+    row.forEach((value, i) => {
+      if ((result.getCell(n + 1, i + 1).value ?? '') !== value)
+        throw new Error('엑셀 내용 검증 실패')
+    })
+  }
+}
+
 async function run() {
   const [action, argument] = positionals
   let event
-  if (action === 'export') {
+  if (action === 'export' || action === 'csv') {
+    if (action === 'csv' && values['close-now'])
+      throw new Error('CSV 저장에는 --close-now를 사용할 수 없어요.')
     if (
       positionals.length > 2 ||
       (values.event?.length ?? 0) + Number(argument !== undefined) > 1
@@ -114,16 +151,19 @@ async function run() {
       ) +
       '-' +
       unique.slice(0, 8) +
-      '.xlsx',
+      (action === 'csv' ? '.csv' : '.xlsx'),
   )
   const tmp = join(directory, '.cards-' + unique + '.tmp')
   const handle = await open(tmp, 'wx', 0o600)
   let saved = false
   try {
-    const cards = await rpc('favelt_finish', {
-      p_event: event,
-      p_close_now: values['close-now'],
-    })
+    const cards =
+      action === 'csv'
+        ? await rpc('card_snapshot', { p_event: event })
+        : await rpc('favelt_finish', {
+            p_event: event,
+            p_close_now: values['close-now'],
+          })
     const rows = cards.map((card) => [
       koreanNames[card.activity],
       card.nickname,
@@ -137,30 +177,22 @@ async function run() {
         .slice(0, 19)
         .replace('T', ' '),
     ])
-    const book = new ExcelJS.Workbook()
-    const sheet = book.addWorksheet('활동 명함', {
-      views: [{ state: 'frozen', ySplit: 1 }],
-    })
-    sheet.addRow(headers)
-    for (const row of rows) sheet.addRow(row.map(excelText))
-    sheet.columns.forEach((column, i) => {
-      column.width = [14, 18, 42, 32, 40, 14, 28, 14, 28, 14, 28, 24, 24][i]
-    })
-    sheet.getRow(1).font = { bold: true }
-    sheet.autoFilter = { from: 'A1', to: 'M1' }
-    await handle.writeFile(await book.xlsx.writeBuffer())
-    await handle.sync()
-    const checked = new ExcelJS.Workbook()
-    await checked.xlsx.load(await readFile(tmp))
-    const result = checked.worksheets[0]
-    if (result.rowCount !== rows.length + 1)
-      throw new Error('엑셀 행 수 검증 실패')
-    for (const [n, row] of [headers, ...rows].entries()) {
-      row.forEach((value, i) => {
-        if ((result.getCell(n + 1, i + 1).value ?? '') !== value)
-          throw new Error('엑셀 내용 검증 실패')
-      })
+    if (action === 'csv') {
+      const content =
+        '\uFEFF' +
+        [headers, ...rows]
+          .map((row) => row.map(csvCell).join(',') + '\r\n')
+          .join('')
+      await handle.writeFile(content, 'utf8')
+      await handle.sync()
+      if ((await readFile(tmp, 'utf8')) !== content)
+        throw new Error('CSV 내용 검증 실패')
+      await link(tmp, final)
+      console.log('CSV 저장 완료 (' + rows.length + '장): ' + final)
+      return
     }
+
+    await writeVerifiedWorkbook(handle, tmp, rows)
     await link(tmp, final)
     saved = true
     console.log('엑셀 저장 완료 (' + rows.length + '장): ' + final)

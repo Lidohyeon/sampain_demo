@@ -66,6 +66,22 @@ test('두 익명 브라우저가 활동 명함을 공유하고 마감 후에는 
     await expect(writer.getByText('내 명함', { exact: true })).toBeVisible()
     await writer.reload()
     await expect(writer.getByText('내 명함', { exact: true })).toBeVisible()
+    await execute(process.execPath, [
+      ...command,
+      'csv',
+      '--event',
+      id,
+      '--directory',
+      folder,
+    ])
+    const [csv] = await readdir(folder)
+    expect(csv).toMatch(/\.csv$/)
+    const snapshot = await new ExcelJS.Workbook().csv.readFile(
+      join(folder, csv),
+    )
+    expect(snapshot.rowCount).toBe(2)
+    expect(snapshot.getCell('B2').value).toBe('검증 참가자')
+    expect(snapshot.getCell('C2').value).toBe("'=1+1")
     await visitor.goto(url + '#/board/room')
     await expect(visitor.getByText('1명 참여 중')).toBeVisible()
     await visitor.getByRole('link', { name: /검증 참가자/ }).click()
@@ -79,7 +95,8 @@ test('두 익명 브라우저가 활동 명함을 공유하고 마감 후에는 
 
     await finish()
     finished = true
-    const [name] = await readdir(folder)
+    const name = (await readdir(folder)).find((file) => file.endsWith('.xlsx'))
+    if (!name) throw new Error('엑셀 파일 없음')
     const workbook = new ExcelJS.Workbook()
     await workbook.xlsx.readFile(join(folder, name))
     const sheet = workbook.worksheets[0]

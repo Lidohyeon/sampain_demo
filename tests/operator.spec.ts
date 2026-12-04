@@ -13,7 +13,7 @@ test('행사 선택과 엑셀 원문 대조 후 선택한 행사만 정리한다
   const configured = randomUUID()
   const selected = randomUUID()
   const requests: { rpc: string | undefined; event: string }[] = []
-  const talk = 'test_x0041_name_x005F_x000D_\r한글\x7F'
+  const talk = 'test_x0041_name_x005F_x000D_\r한글, "메모"\n다음 줄\x7F'
   const card = {
     activity: 'board',
     nickname: '검증',
@@ -30,7 +30,11 @@ test('행사 선택과 엑셀 원문 대조 후 선택한 행사만 정리한다
     const rpc = req.url?.split('/').pop()
     requests.push({ rpc, event: JSON.parse(body).p_event })
     res.setHeader('Content-Type', 'application/json')
-    res.end(JSON.stringify(rpc === 'favelt_finish' ? [card] : null))
+    res.end(
+      JSON.stringify(
+        rpc === 'favelt_finish' || rpc === 'card_snapshot' ? [card] : null,
+      ),
+    )
   })
   const directory = await mkdtemp(join(tmpdir(), 'favelt-operator-'))
   try {
@@ -39,17 +43,10 @@ test('행사 선택과 엑셀 원문 대조 후 선택한 행사만 정리한다
     const address = server.address()
     if (!address || typeof address === 'string')
       throw new Error('테스트 서버 주소 없음')
-    const run = (...args: string[]) =>
+    const run = (action: string, ...args: string[]) =>
       promisify(execFile)(
         process.execPath,
-        [
-          'scripts/event.mjs',
-          'export',
-          '--directory',
-          directory,
-          '--close-now',
-          ...args,
-        ],
+        ['scripts/event.mjs', action, '--directory', directory, ...args],
         {
           env: {
             ...process.env,
@@ -65,12 +62,14 @@ test('행사 선택과 엑셀 원문 대조 후 선택한 행사만 정리한다
       ['--event', selected, '--event', configured],
       ['invalid'],
     ]) {
-      await expect(run(...args)).rejects.toThrow(/행사 ID/)
+      await expect(run('export', '--close-now', ...args)).rejects.toThrow(
+        /행사 ID/,
+      )
     }
     expect(requests).toEqual([])
     for (const args of [[selected], ['--event', selected], []]) {
       const event = args.length ? selected : configured
-      await run(...args)
+      await run('export', '--close-now', ...args)
       expect(requests.splice(0)).toEqual([
         { rpc: 'favelt_finish', event },
         { rpc: 'favelt_purge', event },
@@ -85,6 +84,18 @@ test('행사 선택과 엑셀 원문 대조 후 선택한 행사만 정리한다
       expect(wb.worksheets[0].getCell('C2').value).toBe(talk)
       expect(wb.worksheets[0].getCell('E2').value).toBe('=1+1')
     }
+    await expect(run('csv', '--close-now')).rejects.toThrow(/--close-now/)
+    expect(requests).toEqual([])
+    await run('csv', selected)
+    expect(requests).toEqual([{ rpc: 'card_snapshot', event: selected }])
+    const csv = (await readdir(directory)).find((file) => file.endsWith('.csv'))
+    if (!csv) throw new Error('CSV 파일 없음')
+    const sheet = await new ExcelJS.Workbook().csv.readFile(
+      join(directory, csv),
+    )
+    expect(sheet.rowCount).toBe(2)
+    expect(sheet.getCell('C2').value).toBe(talk)
+    expect(sheet.getCell('E2').value).toBe("'=1+1")
   } finally {
     server.close()
     await rm(directory, { recursive: true, force: true })
