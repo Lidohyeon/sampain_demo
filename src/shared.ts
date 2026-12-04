@@ -70,14 +70,19 @@ function failed(message: string): never {
     throw new ClosedEvent('종료됐거나 유효하지 않은 행사예요.')
   throw new Error('명함 서버에 연결하지 못했어요. 잠시 후 다시 시도해 주세요.')
 }
-export async function fetchRoom(event: string, activity?: Activity) {
+export async function fetchRoom(
+  event: string,
+  activity?: Activity,
+  visitCard?: string,
+) {
   if (!z.uuid().safeParse(event).success)
     throw new ClosedEvent('행사 QR을 다시 확인해 주세요.')
   const client = await ready()
-  const { data, error } = await client.rpc('favelt_room', {
-    p_event: event,
-    p_activity: activity?.id ?? null,
-  })
+  const args = { p_event: event, p_activity: activity?.id ?? null }
+  const { data, error } =
+    visitCard && z.uuid().safeParse(visitCard).success
+      ? await client.rpc('card_visit', { ...args, p_card: visitCard })
+      : await client.rpc('favelt_room', args)
   if (error) failed(error.message)
   return snapshotSchema.parse(data)
 }

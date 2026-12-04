@@ -1,30 +1,27 @@
 import { test, expect } from '@playwright/test'
 
-test('활동별 예시 명함을 작성 없이 둘러보고 빈 방으로 이동한다', async ({
+test('활동을 직접 선택해야 작성할 수 있고 작성 전에는 방과 상세를 열 수 없다', async ({
   page,
 }) => {
-  await page.goto('/')
-  await expect(page).toHaveTitle('활동 명함')
-  await expect(page.getByRole('banner').getByRole('link')).toHaveAccessibleName(
-    '활동 선택',
-  )
-  for (const name of ['보드게임', 'e스포츠', '전시회']) {
-    await expect(page.getByRole('radio', { name, exact: true })).toBeVisible()
+  for (const path of [
+    '/',
+    '/#/?activity=board',
+    '/#/esports/room',
+    '/#/esports/cards/minji',
+  ]) {
+    await page.goto(path)
+    await expect(
+      page.getByRole('button', { name: '내 명함 만들기' }),
+    ).toBeDisabled()
+    await expect(page.getByRole('radio')).toHaveCount(3)
+    await expect(page.getByRole('radio', { checked: true })).toHaveCount(0)
+    await expect(
+      page.getByRole('link', { name: '명함 보러 가기' }),
+    ).toHaveCount(0)
   }
-  await page.getByRole('radio', { name: 'e스포츠', exact: true }).check()
-  await page.getByRole('link', { name: '명함 보러 가기' }).click()
-  await expect(page.getByRole('heading', { name: 'e스포츠' })).toBeVisible()
-  await page.getByRole('link', { name: /민지/ }).click()
-  await expect(page.getByRole('heading', { name: '민지' })).toBeVisible()
-  await page.getByRole('link', { name: '다른 명함 보기' }).click()
-  await expect(page.getByRole('link', { name: '활동 바꾸기' })).toHaveCount(0)
-  await page
-    .getByRole('banner')
-    .getByRole('link', { name: '활동 선택' })
-    .click()
-  await page.getByRole('radio', { name: /전시회/ }).check()
-  await page.getByRole('link', { name: '명함 보러 가기' }).click()
-  await expect(page.getByText('첫 명함의 주인공이 되어주세요')).toBeVisible()
+  await page.getByRole('radio', { name: '전시회', exact: true }).check()
+  await page.getByRole('link', { name: '내 명함 만들기' }).click()
+  await expect(page).toHaveURL(/gallery\/new$/)
 })
 
 test('동의 후 명함을 만들고 같은 브라우저에서 다시 찾는다', async ({
@@ -83,7 +80,9 @@ test('저장 기한이 지난 명함은 다시 열면 지워진다', async ({ pa
     )
   })
   await page.reload()
-  await expect(page.getByRole('link', { name: '내 명함 만들기' })).toBeVisible()
+  await expect(
+    page.getByRole('button', { name: '내 명함 만들기' }),
+  ).toBeDisabled()
   expect(
     await page.evaluate(() => localStorage.getItem('favelt:demo:v1:board')),
   ).toBeNull()

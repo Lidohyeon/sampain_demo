@@ -15,7 +15,6 @@ import {
   Routes,
   useLocation,
   useParams,
-  useSearchParams,
 } from 'react-router-dom'
 import '@fontsource-variable/manrope'
 import './style.css'
@@ -30,18 +29,6 @@ import { Detail, Header, Home, Room } from './screens'
 import { CardForm } from './CardForm'
 
 type Owned = Partial<Record<Activity['id'], Card>>
-function HomeRoute({ owned }: { owned: Owned }) {
-  const [params, setParams] = useSearchParams()
-  const selected =
-    activities.find((a) => a.id === params.get('activity')) ?? activities[0]
-  return (
-    <Home
-      activity={selected}
-      select={(a) => setParams({ activity: a.id }, { replace: true })}
-      owned={owned}
-    />
-  )
-}
 function Missing() {
   return (
     <main className="page">
@@ -63,6 +50,7 @@ function ActivityRoute({
   const activity = activities.find((a) => a.id === activityId)
   if (!activity) return <Missing />
   const mine = owned[activity.id]
+  if (!mine && screen !== 'new') return <Navigate replace to="/" />
   const samples = examples.filter((card) => card.activity === activity.id)
   const cards = mine ? [mine, ...samples] : samples
   switch (screen) {
@@ -103,7 +91,7 @@ function App() {
   try {
     mine = firstLocalCard()
   } catch {
-    /* Browsing examples remains available when browser storage is disabled. */
+    /* Activity selection remains available when browser storage is disabled. */
   }
   const owned: Owned = mine ? { [mine.activity]: mine } : {}
   if (mine && location.pathname.split('/')[1] !== mine.activity)
@@ -112,7 +100,7 @@ function App() {
     <>
       <Header ownActivity={mine?.activity} />
       <Routes>
-        <Route path="/" element={<HomeRoute owned={owned} />} />
+        <Route path="/" element={<Home />} />
         <Route
           path="/:activityId/new"
           element={<ActivityRoute screen="new" owned={owned} />}

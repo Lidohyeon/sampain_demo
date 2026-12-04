@@ -51,8 +51,9 @@ test('첫 저장만 성공하고 QR과 다른 방 링크는 내 활동 방으로
     await board.getByRole('link', { name: '활동 선택으로' }).click()
     await board.goto(otherCard)
     await expect(
-      board.getByRole('heading', { name: '전시 참가자' }),
-    ).toBeVisible()
+      board.getByRole('button', { name: '내 명함 만들기' }),
+    ).toBeDisabled()
+    await expect(board.getByText('전시 참가자')).toHaveCount(0)
     const esports = await user.newPage()
     await fillCard(board, qr + '#/board/new', '보드 참가자')
     await fillCard(esports, qr + '#/esports/new', '게임 참가자')

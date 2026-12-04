@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import {
   ArrowDownRight,
   ArrowLeft,
@@ -10,7 +11,6 @@ import {
   Layers2,
   MessageCircle,
   PencilLine,
-  UsersRound,
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { activities, examples, type Activity, type Card } from './cards'
@@ -108,24 +108,27 @@ export function counts(activity: Activity, mine?: Pick<Card, 'id'>) {
     .join(' · ')
 }
 
-export function Home({
-  activity,
-  select,
-  owned,
-}: {
-  activity: Activity
-  select: (a: Activity) => void
-  owned: Partial<Record<Activity['id'], Pick<Card, 'id'>>>
-}) {
+export function Home() {
+  const [activity, select] = useState<Activity>()
   return (
     <main className="welcome">
-      <Poster activity={activity} />
+      {activity ? (
+        <Poster activity={activity} />
+      ) : (
+        <div className="activity-overview" aria-hidden="true">
+          {activities.map((a) => (
+            <img key={a.id} src={'/art/' + a.id + '.webp'} alt="" />
+          ))}
+        </div>
+      )}
       <section className="picker">
         <h1>
           오늘 어떤 활동에 <br />
           참여하세요?
         </h1>
-        <p className="subtitle">같은 활동 사람들끼리 명함을 볼 수 있어요.</p>
+        <p className="subtitle">
+          활동을 고르고 내 명함을 만들면 같은 활동의 명함을 볼 수 있어요.
+        </p>
         <fieldset className="choices">
           <legend className="sr-only">참여할 활동</legend>
           {activities.map((a) => (
@@ -133,24 +136,26 @@ export function Home({
               <input
                 type="radio"
                 name="activity"
-                checked={a.id === activity.id}
+                checked={a.id === activity?.id}
                 onChange={() => select(a)}
               />
               <ActivityIcon activity={a} />
               <strong>{a.name}</strong>
               <span className="check">
-                {a.id === activity.id && <Check size={14} />}
+                {a.id === activity?.id && <Check size={14} />}
               </span>
             </label>
           ))}
         </fieldset>
         <div className="actions">
-          <CreateLink activity={activity} mine={owned[activity.id]} />
-          <Link className="btn secondary" to={'/' + activity.id + '/room'}>
-            <UsersRound size={18} />
-            명함 보러 가기
-            <ArrowRight className="end" size={18} />
-          </Link>
+          {activity ? (
+            <CreateLink activity={activity} />
+          ) : (
+            <button className="btn primary" type="button" disabled>
+              <PencilLine size={18} /> 내 명함 만들기{' '}
+              <ArrowRight className="end" size={18} />
+            </button>
+          )}
         </div>
       </section>
     </main>

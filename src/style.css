@@ -120,6 +120,23 @@ h2 {
   isolation: isolate;
   background: var(--poster);
 }
+.activity-overview {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: center;
+  align-self: stretch;
+  background: #e9ece3;
+  border-radius: 20px;
+  padding: 20px;
+}
+.activity-overview img {
+  width: 100%;
+}
+.actions .btn:disabled {
+  background: #e2e4df;
+  color: #60645c;
+  cursor: default;
+}
 .poster-board {
   --poster: #e6ecce;
 }
@@ -586,6 +603,12 @@ form .consent {
     order: 2;
     margin-top: 7px;
     font-size: 14px;
+  }
+  .activity-overview {
+    order: 3;
+    margin-top: 20px;
+    padding: 12px;
+    border-radius: 14px;
   }
   .poster {
     order: 3;

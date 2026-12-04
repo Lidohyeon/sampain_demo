@@ -82,7 +82,7 @@ export function CardForm({
   }
   return (
     <main className="page form-page">
-      <Back to={'/?activity=' + activity.id}>활동 선택으로</Back>
+      <Back to="/">활동 선택으로</Back>
       <div className="form-head">
         <h1>내 명함 만들기</h1>
         <span>

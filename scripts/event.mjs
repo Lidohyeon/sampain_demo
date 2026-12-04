@@ -32,11 +32,13 @@ const headers = [
   '좋아하는 것 3',
   '인스타그램 ID',
   '만든 시간 (한국시간)',
+  '조회수',
 ]
 
 // SpreadsheetML uses _xHHHH_ escapes inside text cells. Encode literal
 // prefixes and XML-incompatible characters once, before ExcelJS serializes them.
 function excelText(value) {
+  if (typeof value === 'number') return value
   return value.replace(
     /_(?=x[0-9a-fA-F]{4}_)|[\x00-\x08\x0B-\x1F\x7F\uFFFE\uFFFF]/g,
     (ch) =>
@@ -45,6 +47,7 @@ function excelText(value) {
 }
 
 function csvCell(value) {
+  if (typeof value === 'number') return String(value)
   // A quoted CSV field can still be evaluated as a formula by spreadsheet apps.
   const text = /^(?:[\t\r\n]|\s*[=+@\-＝＋＠－])/.test(value)
     ? "'" + value
@@ -60,10 +63,10 @@ async function writeVerifiedWorkbook(handle, tmp, rows) {
   sheet.addRow(headers)
   for (const row of rows) sheet.addRow(row.map(excelText))
   sheet.columns.forEach((column, i) => {
-    column.width = [14, 18, 42, 32, 40, 14, 28, 14, 28, 14, 28, 24, 24][i]
+    column.width = [14, 18, 42, 32, 40, 14, 28, 14, 28, 14, 28, 24, 24, 12][i]
   })
   sheet.getRow(1).font = { bold: true }
-  sheet.autoFilter = { from: 'A1', to: 'M1' }
+  sheet.autoFilter = { from: 'A1', to: 'N1' }
   await handle.writeFile(await book.xlsx.writeBuffer())
   await handle.sync()
   const checked = new ExcelJS.Workbook()
@@ -176,6 +179,7 @@ async function run() {
         .toISOString()
         .slice(0, 19)
         .replace('T', ' '),
+      z.number().int().nonnegative().parse(card.viewCount),
     ])
     if (action === 'csv') {
       const content =

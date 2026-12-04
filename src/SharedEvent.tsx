@@ -1,10 +1,5 @@
 import { useEffect, useState } from 'react'
-import {
-  Navigate,
-  useLocation,
-  useParams,
-  useSearchParams,
-} from 'react-router-dom'
+import { Navigate, useLocation, useParams } from 'react-router-dom'
 import { activities } from './cards'
 import { Header, Home, Room, Detail } from './screens'
 import { CardForm } from './CardForm'
@@ -28,9 +23,6 @@ export default function SharedEvent({
   screen: 'home' | 'room' | 'new' | 'detail'
 }) {
   const { activityId, cardId } = useParams()
-  const [params, setParams] = useSearchParams()
-  const selected =
-    activities.find((a) => a.id === params.get('activity')) ?? activities[0]
   const activity = activities.find((a) => a.id === activityId)
   const [state, setState] = useState<State>({ kind: 'loading' })
   const [attempt, retry] = useState(0)
@@ -39,10 +31,10 @@ export default function SharedEvent({
     let active = true,
       request = 0
     let expiry: ReturnType<typeof setTimeout>
-    const update = async () => {
+    const refresh = async (visitCard?: string) => {
       const seq = ++request
       try {
-        const data = await fetchRoom(event, activity)
+        const data = await fetchRoom(event, activity, visitCard)
         if (!active || seq !== request) return
         clearTimeout(expiry)
         const close = () =>
@@ -63,7 +55,10 @@ export default function SharedEvent({
           })
       }
     }
-    void update()
+    const update = () => {
+      void refresh()
+    }
+    void refresh(screen === 'detail' ? cardId : undefined)
     const signal = membershipSignal(event)
     const channel =
       typeof BroadcastChannel === 'undefined'
@@ -81,7 +76,7 @@ export default function SharedEvent({
       window.removeEventListener('focus', update)
       window.removeEventListener('pageshow', update)
     }
-  }, [event, activity, pathname, screen, attempt])
+  }, [event, activity, pathname, screen, cardId, attempt])
   let content
   if (state.kind === 'loading')
     content = (
@@ -103,24 +98,13 @@ export default function SharedEvent({
     )
   else {
     const { rooms, cards, endsAt } = state.data
-    const owned: Partial<
-      Record<(typeof activities)[number]['id'], { id: string }>
-    > = {}
-    for (const a of activities) {
-      const info = rooms[a.id]
-      if (info?.mine) owned[a.id] = { id: info.mine }
-    }
-    const mine = activity && owned[activity.id]
+    const mineId = activity && rooms[activity.id]?.mine
+    const mine = mineId ? { id: mineId } : undefined
     if (state.data.ownActivity && state.data.ownActivity !== activity?.id)
       content = <Navigate replace to={'/' + state.data.ownActivity + '/room'} />
-    else if (screen === 'home')
-      content = (
-        <Home
-          activity={selected}
-          owned={owned}
-          select={(a) => setParams({ activity: a.id }, { replace: true })}
-        />
-      )
+    else if (screen === 'home') content = <Home />
+    else if (!state.data.ownActivity && screen !== 'new')
+      content = <Navigate replace to="/" />
     else if (!activity) content = <Navigate to="/" replace />
     else if (screen === 'new')
       content = mine ? (

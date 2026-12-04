@@ -16,6 +16,7 @@ test('행사 선택과 엑셀 원문 대조 후 선택한 행사만 정리한다
   const talk = 'test_x0041_name_x005F_x000D_\r한글, "메모"\n다음 줄\x7F'
   const card = {
     activity: 'board',
+    viewCount: 3,
     nickname: '검증',
     question: '질문',
     answer: '=1+1',
@@ -94,6 +95,8 @@ test('행사 선택과 엑셀 원문 대조 후 선택한 행사만 정리한다
       join(directory, csv),
     )
     expect(sheet.rowCount).toBe(2)
+    expect(sheet.getCell('N1').value).toBe('조회수')
+    expect(sheet.getCell('N2').value).toBe(3)
     expect(sheet.getCell('C2').value).toBe(talk)
     expect(sheet.getCell('E2').value).toBe("'=1+1")
   } finally {
