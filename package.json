@@ -10,10 +10,13 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "test": "playwright test"
+    "test": "playwright test",
+    "event:open": "node --env-file=.env.operator scripts/event.mjs open",
+    "event:export": "node --env-file=.env.operator scripts/event.mjs export"
   },
   "dependencies": {
     "@fontsource-variable/manrope": "5.3.0",
+    "@supabase/supabase-js": "2.120.0",
     "lucide-react": "1.87.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
@@ -26,6 +29,7 @@
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.3.1",
+    "exceljs": "4.4.0",
     "typescript": "7.0.2",
     "vite": "8.4.1"
   }

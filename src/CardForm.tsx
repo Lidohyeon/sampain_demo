@@ -7,14 +7,25 @@ import {
   detailsSchema,
   saveMine,
   type Activity,
+  type Details,
 } from './cards'
 import { Back, ActivityIcon } from './screens'
 
-export function CardForm({ activity }: { activity: Activity }) {
+export function CardForm({
+  activity,
+  endsAt,
+  save,
+}: {
+  activity: Activity
+  endsAt?: string
+  save?: (details: Details, consent: boolean) => Promise<string>
+}) {
   const navigate = useNavigate()
   const [error, setError] = useState('')
-  function submit(event: FormEvent<HTMLFormElement>) {
+  const [saving, setSaving] = useState(false)
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (saving) return
     const data = new FormData(event.currentTarget)
     const instagram = String(data.get('instagram') ?? '')
       .trim()
@@ -37,11 +48,18 @@ export function CardForm({ activity }: { activity: Activity }) {
       return
     }
     try {
-      const card = saveMine(activity, details.data)
-      navigate('/' + activity.id + '/cards/' + card.id, { replace: true })
-    } catch {
+      setSaving(true)
+      setError('')
+      const id = save
+        ? await save(details.data, data.get('consent') === 'on')
+        : saveMine(activity, details.data).id
+      navigate('/' + activity.id + '/cards/' + id, { replace: true })
+    } catch (cause) {
+      setSaving(false)
       setError(
-        '브라우저에 명함을 저장하지 못했어요. 저장 공간 설정을 확인하고 다시 시도해 주세요.',
+        save && cause instanceof Error
+          ? cause.message
+          : '브라우저에 명함을 저장하지 못했어요. 저장 공간 설정을 확인하고 다시 시도해 주세요.',
       )
     }
   }
@@ -57,12 +75,13 @@ export function CardForm({ activity }: { activity: Activity }) {
       </div>
       <form onSubmit={submit}>
         <label className="consent">
-          <input type="checkbox" required />
+          <input type="checkbox" name="consent" required />
           <span>
             <strong>정보 활용에 동의해요 (필수)</strong>
             <small>
-              이 데모는 입력 내용을 이 브라우저에만 저장해요. 다음 날 다시 열면
-              삭제돼요.
+              {endsAt
+                ? `행사 링크로 같은 활동을 선택한 참가자가 ${new Intl.DateTimeFormat('ko-KR', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Seoul' }).format(new Date(endsAt))}(한국시간)까지 내 명함을 볼 수 있어요. 운영자가 실험 결과를 엑셀로 저장하고 서버 명함을 삭제해요. 엑셀은 실험 종료 후 7일 이내 삭제해요.`
+                : '이 데모는 입력 내용을 이 브라우저에만 저장해요. 다음 날 다시 열면 삭제돼요.'}
             </small>
           </span>
         </label>
@@ -139,8 +158,8 @@ export function CardForm({ activity }: { activity: Activity }) {
           />
         </label>
         {error && <p role="alert">{error}</p>}
-        <button className="btn primary" type="submit">
-          명함 만들기
+        <button className="btn primary" type="submit" disabled={saving}>
+          {saving ? '저장 중…' : '명함 만들기'}
           <ArrowRight className="end" size={18} />
         </button>
       </form>

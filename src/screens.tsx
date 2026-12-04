@@ -26,7 +26,7 @@ export function ActivityIcon({
   const Icon = activityIcons[activity.id]
   return <Icon size={size} aria-hidden="true" />
 }
-export function Header() {
+export function Header({ shared = false }: { shared?: boolean }) {
   return (
     <header className="top">
       <div className="bar">
@@ -36,7 +36,7 @@ export function Header() {
         </Link>
         <span className="demo-label">
           <span />
-          로컬 데모
+          {shared ? '활동 명함' : '로컬 데모'}
         </span>
       </div>
     </header>
@@ -78,7 +78,7 @@ export function CreateLink({
   mine,
 }: {
   activity: Activity
-  mine?: Card
+  mine?: Pick<Card, 'id'>
 }) {
   return (
     <Link
@@ -91,7 +91,7 @@ export function CreateLink({
     </Link>
   )
 }
-export function counts(activity: Activity, mine?: Card) {
+export function counts(activity: Activity, mine?: Pick<Card, 'id'>) {
   const sample = examples.filter((card) => card.activity === activity.id).length
   if (!mine && !sample) return '아직 아무도 없어요'
   return [mine && '1명 참여 중', sample > 0 && '예시 명함 ' + sample + '장']
@@ -103,10 +103,12 @@ export function Home({
   activity,
   select,
   owned,
+  totals,
 }: {
   activity: Activity
   select: (a: Activity) => void
-  owned: Partial<Record<Activity['id'], Card>>
+  owned: Partial<Record<Activity['id'], Pick<Card, 'id'>>>
+  totals?: Partial<Record<Activity['id'], number>>
 }) {
   return (
     <main className="welcome">
@@ -130,7 +132,13 @@ export function Home({
               <ActivityIcon activity={a} />
               <span className="choice-text">
                 <strong>{a.name}</strong>
-                <small>{counts(a, owned[a.id])}</small>
+                <small>
+                  {totals
+                    ? totals[a.id]
+                      ? totals[a.id] + '명 참여 중'
+                      : '아직 아무도 없어요'
+                    : counts(a, owned[a.id])}
+                </small>
               </span>
               <span className="check">
                 {a.id === activity.id && <Check size={14} />}
@@ -161,11 +169,13 @@ export function Back({ to, children }: { to: string; children: string }) {
 export function Room({
   activity,
   cards,
+  shared = false,
   mine,
 }: {
   activity: Activity
+  shared?: boolean
   cards: Card[]
-  mine?: Card
+  mine?: Pick<Card, 'id'>
 }) {
   return (
     <main className="page room">
@@ -173,7 +183,9 @@ export function Room({
       <div className="room-head">
         <div>
           <h1>{activity.name}</h1>
-          <p className="subtitle">{counts(activity, mine)}</p>
+          <p className="subtitle">
+            {shared ? cards.length + '명 참여 중' : counts(activity, mine)}
+          </p>
         </div>
         <ActivityIcon activity={activity} size={36} />
       </div>
@@ -186,7 +198,13 @@ export function Room({
               key={card.id}
             >
               <div className="mini-top">
-                <span>{card.id === mine?.id ? '내 명함' : '예시 명함'}</span>
+                <span>
+                  {card.id === mine?.id
+                    ? '내 명함'
+                    : shared
+                      ? '참가자 명함'
+                      : '예시 명함'}
+                </span>
                 <ArrowDownRight size={17} />
               </div>
               <strong>{card.nickname}</strong>
@@ -202,7 +220,9 @@ export function Room({
         </div>
       )}
       <p className="local-note">
-        이 데모에서 만든 명함은 이 브라우저에서만 보여요.
+        {shared
+          ? '새로고침하면 새 명함이 보여요.'
+          : '이 데모에서 만든 명함은 이 브라우저에서만 보여요.'}
       </p>
       <CreateLink activity={activity} mine={mine} />
     </main>
@@ -211,11 +231,13 @@ export function Room({
 export function Detail({
   activity,
   card,
+  shared = false,
   mine,
 }: {
   activity: Activity
+  shared?: boolean
   card?: Card
-  mine?: Card
+  mine?: Pick<Card, 'id'>
 }) {
   const room = '/' + activity.id + '/room'
   if (!card)
@@ -234,7 +256,13 @@ export function Detail({
             <ActivityIcon activity={activity} size={16} />
             {activity.name}
           </span>
-          <span>{card.id === mine?.id ? '내 명함' : '예시 명함'}</span>
+          <span>
+            {card.id === mine?.id
+              ? '내 명함'
+              : shared
+                ? '참가자 명함'
+                : '예시 명함'}
+          </span>
         </div>
         <h1>{card.nickname}</h1>
         <div className="opener">

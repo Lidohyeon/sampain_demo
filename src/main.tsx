@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
   HashRouter,
@@ -120,10 +120,39 @@ function App() {
     </>
   )
 }
+const SharedEvent = lazy(() => import('./SharedEvent'))
+function Entry() {
+  const { pathname } = useLocation()
+  const event = new URLSearchParams(window.location.search).get('event')
+  if (event === null) return <App />
+  return (
+    <Suspense fallback={<main className="page">행사를 여는 중이에요.</main>}>
+      <Routes>
+        <Route
+          path="/"
+          element={<SharedEvent key={pathname} event={event} screen="home" />}
+        />
+        <Route
+          path="/:activityId/room"
+          element={<SharedEvent key={pathname} event={event} screen="room" />}
+        />
+        <Route
+          path="/:activityId/new"
+          element={<SharedEvent key={pathname} event={event} screen="new" />}
+        />
+        <Route
+          path="/:activityId/cards/:cardId"
+          element={<SharedEvent key={pathname} event={event} screen="detail" />}
+        />
+        <Route path="*" element={<Missing />} />
+      </Routes>
+    </Suspense>
+  )
+}
 const root = document.getElementById('root')
 if (root)
   createRoot(root).render(
     <HashRouter useTransitions={false}>
-      <App />
+      <Entry />
     </HashRouter>,
   )

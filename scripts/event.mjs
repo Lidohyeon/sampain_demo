@@ -1,0 +1,154 @@
+import { open, link, unlink, readFile, mkdir } from 'node:fs/promises'
+import { randomUUID } from 'node:crypto'
+import { homedir } from 'node:os'
+import { join, resolve } from 'node:path'
+import { parseArgs } from 'node:util'
+import ExcelJS from 'exceljs'
+import { createClient } from '@supabase/supabase-js'
+
+const {
+  positionals: [action, argument],
+  values,
+} = parseArgs({
+  allowPositionals: true,
+  options: {
+    directory: { type: 'string' },
+    event: { type: 'string' },
+    'close-now': { type: 'boolean', default: false },
+  },
+})
+const url = process.env.SUPABASE_URL
+const secret = process.env.SUPABASE_SECRET_KEY
+const koreanNames = { board: '보드게임', esports: 'e스포츠', gallery: '전시회' }
+const headers = [
+  '활동',
+  '닉네임',
+  '이런 얘기 걸어주세요',
+  '질문',
+  '답변',
+  '카테고리 1',
+  '좋아하는 것 1',
+  '카테고리 2',
+  '좋아하는 것 2',
+  '카테고리 3',
+  '좋아하는 것 3',
+  '인스타그램 ID',
+  '만든 시간 (한국시간)',
+]
+
+async function run() {
+  if (!url || !secret)
+    throw new Error('Mac의 .env.operator 설정을 확인해 주세요.')
+  const client = createClient(url, secret, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  })
+  async function rpc(name, args) {
+    const { data, error } = await client.rpc(name, args)
+    if (error)
+      throw new Error(
+        error.message === 'EVENT_STILL_OPEN'
+          ? '아직 진행 중인 행사예요. 마감 후 다시 실행해 주세요.'
+          : error.message,
+      )
+    return data
+  }
+  if (action === 'open') {
+    const end = new Date(argument)
+    if (
+      !argument ||
+      !Number.isFinite(end.valueOf()) ||
+      !/(Z|[+-]\d\d:\d\d)$/i.test(argument)
+    )
+      throw new Error(
+        '종료 일시와 시간대를 입력해 주세요. 예: 2026-12-05T23:59:00+09:00',
+      )
+    const id = await rpc('favelt_open', { p_ends_at: end.toISOString() })
+    console.log(id)
+    return
+  }
+  const event = values.event ?? process.env.FAVELT_EVENT_ID
+  if (action !== 'export' || !event)
+    throw new Error(
+      '행사 ID가 필요합니다. .env.operator의 FAVELT_EVENT_ID 또는 --event를 확인하세요.',
+    )
+  const directory = resolve(values.directory ?? join(homedir(), 'Downloads'))
+  await mkdir(directory, { recursive: true })
+  // Reserve a private local file before closing admissions. Publish the verified file atomically.
+  const unique = randomUUID()
+  const final = join(
+    directory,
+    'Favelt-명함-' +
+      new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' }).format(
+        new Date(),
+      ) +
+      '-' +
+      unique.slice(0, 8) +
+      '.xlsx',
+  )
+  const tmp = join(directory, '.favelt-' + unique + '.tmp')
+  const handle = await open(tmp, 'wx', 0o600)
+  let saved = false
+  try {
+    const cards = await rpc('favelt_finish', {
+      p_event: event,
+      p_close_now: values['close-now'],
+    })
+    const rows = cards.map((card) => [
+      koreanNames[card.activity],
+      card.nickname,
+      card.talk,
+      card.question,
+      card.answer,
+      ...card.favorites.flatMap((f) => [f.category, f.text]),
+      card.instagram || '',
+      new Date(Date.parse(card.createdAt) + 9 * 3600_000)
+        .toISOString()
+        .slice(0, 19)
+        .replace('T', ' '),
+    ])
+    const book = new ExcelJS.Workbook()
+    const sheet = book.addWorksheet('활동 명함', {
+      views: [{ state: 'frozen', ySplit: 1 }],
+    })
+    sheet.addRow(headers)
+    for (const row of rows) sheet.addRow(row)
+    sheet.columns.forEach((column, i) => {
+      column.width = [14, 18, 42, 32, 40, 14, 28, 14, 28, 14, 28, 24, 24][i]
+    })
+    sheet.getRow(1).font = { bold: true }
+    sheet.autoFilter = { from: 'A1', to: 'M1' }
+    await handle.writeFile(await book.xlsx.writeBuffer())
+    await handle.sync()
+    const checked = new ExcelJS.Workbook()
+    await checked.xlsx.load(await readFile(tmp))
+    const result = checked.worksheets[0]
+    if (result.rowCount !== rows.length + 1)
+      throw new Error('엑셀 행 수 검증 실패')
+    for (const [n, row] of [headers, ...rows].entries()) {
+      row.forEach((value, i) => {
+        if ((result.getCell(n + 1, i + 1).value ?? '') !== value)
+          throw new Error('엑셀 내용 검증 실패')
+      })
+    }
+    await link(tmp, final)
+    saved = true
+    console.log('엑셀 저장 완료 (' + rows.length + '장): ' + final)
+    await rpc('favelt_purge', { p_event: event, p_count: rows.length })
+    console.log(
+      '서버에서 이 행사의 원본을 삭제했습니다. 엑셀은 실험 종료 후 7일 이내 삭제해 주세요.',
+    )
+  } catch (error) {
+    if (saved)
+      console.error(
+        '검증된 엑셀은 위 경로에 있습니다. 서버 정리 상태를 확인하세요.',
+      )
+    throw error
+  } finally {
+    await handle.close()
+    await unlink(tmp)
+  }
+}
+run().catch((e) => {
+  console.error(e.message)
+  process.exitCode = 1
+})

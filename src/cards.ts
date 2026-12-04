@@ -52,11 +52,11 @@ export const detailsSchema = z.object({
     .max(30)
     .regex(/^[A-Za-z0-9._]*$/),
 })
-const cardSchema = detailsSchema.extend({
+export const cardSchema = detailsSchema.extend({
   id: z.string(),
   activity: z.enum(['board', 'esports', 'gallery']),
   color: z.enum(colors),
-  createdAt: z.string().datetime(),
+  createdAt: z.string().datetime({ offset: true }),
 })
 export type Details = z.infer<typeof detailsSchema>
 export type Card = z.infer<typeof cardSchema>
