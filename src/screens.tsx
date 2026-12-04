@@ -112,12 +112,10 @@ export function Home({
   activity,
   select,
   owned,
-  totals,
 }: {
   activity: Activity
   select: (a: Activity) => void
   owned: Partial<Record<Activity['id'], Pick<Card, 'id'>>>
-  totals?: Partial<Record<Activity['id'], number>>
 }) {
   return (
     <main className="welcome">
@@ -139,16 +137,7 @@ export function Home({
                 onChange={() => select(a)}
               />
               <ActivityIcon activity={a} />
-              <span className="choice-text">
-                <strong>{a.name}</strong>
-                <small>
-                  {totals
-                    ? totals[a.id]
-                      ? totals[a.id] + '명 참여 중'
-                      : '아직 아무도 없어요'
-                    : counts(a, owned[a.id])}
-                </small>
-              </span>
+              <strong>{a.name}</strong>
               <span className="check">
                 {a.id === activity.id && <Check size={14} />}
               </span>

@@ -246,17 +246,9 @@ fieldset {
   outline: 3px solid #34694c;
   outline-offset: 3px;
 }
-.choice-text {
-  display: grid;
-  gap: 3px;
-}
 .choice strong {
   font-size: 17px;
   letter-spacing: -0.035em;
-}
-.choice small {
-  font-size: 12px;
-  color: var(--muted);
 }
 .check {
   width: 20px;

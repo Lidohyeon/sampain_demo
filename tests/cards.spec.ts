@@ -8,7 +8,10 @@ test('활동별 예시 명함을 작성 없이 둘러보고 빈 방으로 이동
   await expect(page.getByRole('banner').getByRole('link')).toHaveAccessibleName(
     '활동 선택',
   )
-  await page.getByRole('radio', { name: /e스포츠/ }).check()
+  for (const name of ['보드게임', 'e스포츠', '전시회']) {
+    await expect(page.getByRole('radio', { name, exact: true })).toBeVisible()
+  }
+  await page.getByRole('radio', { name: 'e스포츠', exact: true }).check()
   await page.getByRole('link', { name: '명함 보러 가기' }).click()
   await expect(page.getByRole('heading', { name: 'e스포츠' })).toBeVisible()
   await page.getByRole('link', { name: /민지/ }).click()

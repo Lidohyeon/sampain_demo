@@ -103,14 +103,11 @@ export default function SharedEvent({
     )
   else {
     const { rooms, cards, endsAt } = state.data
-    const totals: Partial<Record<(typeof activities)[number]['id'], number>> =
-      {}
     const owned: Partial<
       Record<(typeof activities)[number]['id'], { id: string }>
     > = {}
     for (const a of activities) {
       const info = rooms[a.id]
-      totals[a.id] = info?.count ?? 0
       if (info?.mine) owned[a.id] = { id: info.mine }
     }
     const mine = activity && owned[activity.id]
@@ -121,7 +118,6 @@ export default function SharedEvent({
         <Home
           activity={selected}
           owned={owned}
-          totals={totals}
           select={(a) => setParams({ activity: a.id }, { replace: true })}
         />
       )
