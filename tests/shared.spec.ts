@@ -52,7 +52,7 @@ test('두 익명 브라우저가 활동 명함을 공유하고 마감 후에는 
     await writer.getByRole('checkbox').check()
     await writer.getByLabel('닉네임').fill('검증 참가자')
     await writer.getByLabel('이런 얘기 걸어주세요').fill('=1+1')
-    await writer.getByLabel('질문 카드 답변').fill('바둑')
+    await writer.getByLabel('질문 카드 답변').fill('test_x0041_name')
     for (const i of [1, 2, 3]) {
       await writer.getByLabel('카테고리 ' + i).selectOption('책')
       await writer
@@ -86,6 +86,7 @@ test('두 익명 브라우저가 활동 명함을 공유하고 마감 후에는 
     expect(sheet.rowCount).toBe(2)
     expect(sheet.getCell('A2').value).toBe('보드게임')
     expect(sheet.getCell('C2').value).toBe('=1+1')
+    expect(sheet.getCell('E2').value).toBe('test_x0041_name')
     expect(sheet.getCell('M2').value).toMatch(
       /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/,
     )

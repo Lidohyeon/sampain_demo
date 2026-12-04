@@ -1,0 +1,91 @@
+import { test, expect } from '@playwright/test'
+import { createServer } from 'node:http'
+import { once } from 'node:events'
+import { execFile } from 'node:child_process'
+import { promisify } from 'node:util'
+import { mkdtemp, readdir, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { randomUUID } from 'node:crypto'
+import ExcelJS from 'exceljs'
+
+test('행사 선택과 엑셀 원문 대조 후 선택한 행사만 정리한다', async () => {
+  const configured = randomUUID()
+  const selected = randomUUID()
+  const requests: { rpc: string | undefined; event: string }[] = []
+  const talk = 'test_x0041_name_x005F_x000D_\r한글\x7F'
+  const card = {
+    activity: 'board',
+    nickname: '검증',
+    question: '질문',
+    answer: '=1+1',
+    talk,
+    favorites: Array(3).fill({ category: '책', text: '단편집' }),
+    createdAt: '2026-12-05T01:01:01Z',
+    instagram: '',
+  }
+  const server = createServer(async (req, res) => {
+    let body = ''
+    for await (const chunk of req) body += chunk
+    const rpc = req.url?.split('/').pop()
+    requests.push({ rpc, event: JSON.parse(body).p_event })
+    res.setHeader('Content-Type', 'application/json')
+    res.end(JSON.stringify(rpc === 'favelt_finish' ? [card] : null))
+  })
+  const directory = await mkdtemp(join(tmpdir(), 'favelt-operator-'))
+  try {
+    server.listen(0, '127.0.0.1')
+    await once(server, 'listening')
+    const address = server.address()
+    if (!address || typeof address === 'string')
+      throw new Error('테스트 서버 주소 없음')
+    const run = (...args: string[]) =>
+      promisify(execFile)(
+        process.execPath,
+        [
+          'scripts/event.mjs',
+          'export',
+          '--directory',
+          directory,
+          '--close-now',
+          ...args,
+        ],
+        {
+          env: {
+            ...process.env,
+            FAVELT_EVENT_ID: configured,
+            SUPABASE_SECRET_KEY: 'test-only',
+            SUPABASE_URL: 'http://127.0.0.1:' + address.port,
+          },
+        },
+      )
+    for (const args of [
+      [selected, configured],
+      [selected, '--event', configured],
+      ['--event', selected, '--event', configured],
+      ['invalid'],
+    ]) {
+      await expect(run(...args)).rejects.toThrow(/행사 ID/)
+    }
+    expect(requests).toEqual([])
+    for (const args of [[selected], ['--event', selected], []]) {
+      const event = args.length ? selected : configured
+      await run(...args)
+      expect(requests.splice(0)).toEqual([
+        { rpc: 'favelt_finish', event },
+        { rpc: 'favelt_purge', event },
+      ])
+    }
+    const files = await readdir(directory)
+    expect(files).toHaveLength(3)
+    for (const file of files) {
+      const wb = new ExcelJS.Workbook()
+      await wb.xlsx.readFile(join(directory, file))
+      expect(wb.worksheets[0].getCell('C2').value).toBe(talk)
+      expect(wb.worksheets[0].getCell('E2').value).toBe('=1+1')
+    }
+  } finally {
+    server.close()
+    await rm(directory, { recursive: true, force: true })
+  }
+})

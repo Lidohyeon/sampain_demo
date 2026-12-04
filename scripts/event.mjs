@@ -3,17 +3,15 @@ import { randomUUID } from 'node:crypto'
 import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
+import { z } from 'zod'
 import ExcelJS from 'exceljs'
 import { createClient } from '@supabase/supabase-js'
 
-const {
-  positionals: [action, argument],
-  values,
-} = parseArgs({
+const { positionals, values } = parseArgs({
   allowPositionals: true,
   options: {
     directory: { type: 'string' },
-    event: { type: 'string' },
+    event: { type: 'string', multiple: true },
     'close-now': { type: 'boolean', default: false },
   },
 })
@@ -36,7 +34,41 @@ const headers = [
   '만든 시간 (한국시간)',
 ]
 
+// SpreadsheetML uses _xHHHH_ escapes inside text cells. Encode literal
+// prefixes and XML-incompatible characters once, before ExcelJS serializes them.
+function excelText(value) {
+  return value.replace(
+    /_(?=x[0-9a-fA-F]{4}_)|[\x00-\x08\x0B-\x1F\x7F\uFFFE\uFFFF]/g,
+    (ch) =>
+      '_x' + ch.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0') + '_',
+  )
+}
+
 async function run() {
+  const [action, argument] = positionals
+  let event
+  if (action === 'export') {
+    if (
+      positionals.length > 2 ||
+      (values.event?.length ?? 0) + Number(argument !== undefined) > 1
+    )
+      throw new Error('내보낼 행사 ID를 한 번만 지정해 주세요.')
+    event = argument ?? values.event?.[0] ?? process.env.FAVELT_EVENT_ID
+    if (!z.uuid().safeParse(event).success)
+      throw new Error(
+        '내보낼 행사 ID를 확인해 주세요. --event 뒤에 행사 UUID를 입력하세요.',
+      )
+  } else if (
+    action !== 'open' ||
+    positionals.length !== 2 ||
+    values.event ||
+    values.directory ||
+    values['close-now']
+  ) {
+    throw new Error(
+      '행사 생성에는 종료 일시 하나를, 내보내기에는 행사 ID 하나를 지정해 주세요.',
+    )
+  }
   if (!url || !secret)
     throw new Error('Mac의 .env.operator 설정을 확인해 주세요.')
   const client = createClient(url, secret, {
@@ -66,11 +98,6 @@ async function run() {
     console.log(id)
     return
   }
-  const event = values.event ?? process.env.FAVELT_EVENT_ID
-  if (action !== 'export' || !event)
-    throw new Error(
-      '행사 ID가 필요합니다. .env.operator의 FAVELT_EVENT_ID 또는 --event를 확인하세요.',
-    )
   const directory = resolve(values.directory ?? join(homedir(), 'Downloads'))
   await mkdir(directory, { recursive: true })
   // Reserve a private local file before closing admissions. Publish the verified file atomically.
@@ -111,7 +138,7 @@ async function run() {
       views: [{ state: 'frozen', ySplit: 1 }],
     })
     sheet.addRow(headers)
-    for (const row of rows) sheet.addRow(row)
+    for (const row of rows) sheet.addRow(row.map(excelText))
     sheet.columns.forEach((column, i) => {
       column.width = [14, 18, 42, 32, 40, 14, 28, 14, 28, 14, 28, 24, 24][i]
     })
