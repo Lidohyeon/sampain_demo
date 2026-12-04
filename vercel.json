@@ -1,0 +1,10 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "git": {
+    "deploymentEnabled": false
+  },
+  "installCommand": "",
+  "buildCommand": "test -f dist/index.html",
+  "outputDirectory": "dist"
+}
