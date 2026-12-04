@@ -30,9 +30,9 @@ export function Header({ shared = false }: { shared?: boolean }) {
   return (
     <header className="top">
       <div className="bar">
-        <Link className="brand" to="/" aria-label="Favelt 홈">
-          <img src="/favelt.svg" alt="" />
-          Favelt
+        <Link className="home-link" to="/">
+          <Layers2 size={20} aria-hidden="true" />
+          활동 선택
         </Link>
         <span className="demo-label">
           <span />
@@ -284,10 +284,7 @@ export function Detail({
             ))}
           </ul>
         </div>
-        <div className="card-sign">
-          <b>Favelt</b>
-          {card.instagram && <span>@{card.instagram}</span>}
-        </div>
+        {card.instagram && <p className="card-contact">@{card.instagram}</p>}
       </article>
       <Link className="btn secondary" to={room}>
         다른 명함 보기

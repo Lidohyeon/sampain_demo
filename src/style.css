@@ -66,18 +66,12 @@ svg {
   justify-content: space-between;
   align-items: center;
 }
-.brand {
+.home-link {
   display: inline-flex;
-  gap: 7px;
   align-items: center;
-  font-size: 31px;
-  font-weight: 850;
-  letter-spacing: -0.075em;
-  line-height: 1;
-}
-.brand img {
-  width: 35px;
-  height: 35px;
+  gap: 8px;
+  min-height: 44px;
+  font-weight: 700;
 }
 .demo-label {
   display: inline-flex;
@@ -480,20 +474,12 @@ fieldset {
   background: #ffffff85;
   font-size: 12px;
 }
-.card-sign {
-  display: flex;
-  align-items: end;
-  justify-content: space-between;
-  gap: 8px;
-  margin-top: auto;
+.card-contact {
+  margin: auto 0 0;
   padding-top: 12px;
   border-top: 1px dashed #2636294d;
-}
-.card-sign b {
-  letter-spacing: -0.07em;
-}
-.card-sign span {
   font-size: 12px;
+  text-align: right;
   overflow-wrap: anywhere;
 }
 .detail .btn {
@@ -581,13 +567,6 @@ form .consent {
 @media (max-width: 760px) {
   .bar {
     padding: 13px 20px;
-  }
-  .brand {
-    font-size: 26px;
-  }
-  .brand img {
-    width: 29px;
-    height: 29px;
   }
   .welcome {
     display: flex;

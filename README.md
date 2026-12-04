@@ -1,4 +1,4 @@
-# Favelt 활동 명함
+# 활동 명함
 
 QR이나 링크 하나로 보드게임·e스포츠·전시회 중 하나를 고르고, 명함을 만들거나 같은 활동의 명함을 둘러보는 모바일 웹 데모입니다. React, TypeScript, Vite를 사용합니다.
 
@@ -21,13 +21,13 @@ npm run dev
 npm run event:export
 ```
 
-운영 명령은 Git에서 제외된 `.env.operator`의 행사 ID를 사용합니다. 다른 행사를 선택할 때는 `npm run event:export -- --event <행사ID>` 또는 `npm run event:export -- <행사ID>`로 지정합니다. 다운로드 폴더에 `Favelt-명함-날짜-고유번호.xlsx`를 저장하고 경로와 명함 수를 출력합니다. 활동·닉네임·대화 주제·질문·답변·세 가지 취향·인스타그램 ID·한국시간이 한 행에 들어갑니다. 필요하면 `-- --directory "/원하는/폴더"`를 붙이세요.
+운영 명령은 Git에서 제외된 `.env.operator`의 행사 ID를 사용합니다. 다른 행사를 선택할 때는 `npm run event:export -- --event <행사ID>` 또는 `npm run event:export -- <행사ID>`로 지정합니다. 다운로드 폴더에 `활동-명함-날짜-고유번호.xlsx`를 저장하고 경로와 명함 수를 출력합니다. 활동·닉네임·대화 주제·질문·답변·세 가지 취향·인스타그램 ID·한국시간이 한 행에 들어갑니다. 필요하면 `-- --directory "/원하는/폴더"`를 붙이세요.
 
 마감 시각부터 참가자의 새 조회와 등록이 차단됩니다. 파일 내용을 다시 읽어 전 행을 대조하고 로컬 파일을 확정한 뒤 해당 행사의 서버 원본을 삭제합니다. 파일 저장에 실패하면 같은 명령으로 재시도할 수 있습니다. 마감 전에는 내보내기가 종료를 앞당기지 않습니다. 실제로 조기 종료할 때만 `-- --close-now`를 붙이세요. 운영자는 실험 종료 후 7일 이내에 내려받은 엑셀과 그 복사본을 삭제합니다.
 
 ## 다른 행사 열기
 
-같은 프로젝트에서 `npm run event:open -- 2026-12-05T23:59:00+09:00`처럼 미래 종료 시각을 지정하면 새 행사 ID가 출력됩니다. 운영자 설정의 `FAVELT_EVENT_ID`를 새 값으로 지정하고 행사 링크만 참가자에게 공유합니다. 새 Supabase 프로젝트에 설치할 때는 익명 로그인을 켜고 `supabase/migrations`의 SQL을 파일명 순서로 적용합니다. `src/project.json`에는 프로젝트 URL과 publishable key만 둡니다. 운영자 전용 `.env.operator`에는 `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `FAVELT_EVENT_ID`를 보관합니다.
+같은 프로젝트에서 `npm run event:open -- 2026-12-05T23:59:00+09:00`처럼 미래 종료 시각을 지정하면 새 행사 ID가 출력됩니다. 운영자 설정의 `CARD_EVENT_ID`를 새 값으로 지정하고 행사 링크만 참가자에게 공유합니다. 새 Supabase 프로젝트에 설치할 때는 익명 로그인을 켜고 `supabase/migrations`의 SQL을 파일명 순서로 적용합니다. `src/project.json`에는 프로젝트 URL과 publishable key만 둡니다. 운영자 전용 `.env.operator`에는 `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `CARD_EVENT_ID`를 보관합니다.
 
 공개 빌드는 운영자 비밀 키를 사용하지 않습니다. 서버는 행사·활동·익명 작성자 조합 하나에 명함 한 장을 허용합니다. QR을 전달받은 사람도 마감 전에는 해당 행사에 입장할 수 있습니다.
 

@@ -53,7 +53,11 @@ async function run() {
       (values.event?.length ?? 0) + Number(argument !== undefined) > 1
     )
       throw new Error('내보낼 행사 ID를 한 번만 지정해 주세요.')
-    event = argument ?? values.event?.[0] ?? process.env.FAVELT_EVENT_ID
+    event =
+      argument ??
+      values.event?.[0] ??
+      process.env.CARD_EVENT_ID ??
+      process.env.FAVELT_EVENT_ID
     if (!z.uuid().safeParse(event).success)
       throw new Error(
         '내보낼 행사 ID를 확인해 주세요. --event 뒤에 행사 UUID를 입력하세요.',
@@ -104,7 +108,7 @@ async function run() {
   const unique = randomUUID()
   const final = join(
     directory,
-    'Favelt-명함-' +
+    '활동-명함-' +
       new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' }).format(
         new Date(),
       ) +
@@ -112,7 +116,7 @@ async function run() {
       unique.slice(0, 8) +
       '.xlsx',
   )
-  const tmp = join(directory, '.favelt-' + unique + '.tmp')
+  const tmp = join(directory, '.cards-' + unique + '.tmp')
   const handle = await open(tmp, 'wx', 0o600)
   let saved = false
   try {

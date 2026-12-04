@@ -4,6 +4,8 @@ test('활동별 예시 명함을 작성 없이 둘러보고 빈 방으로 이동
   page,
 }) => {
   await page.goto('/')
+  await expect(page).toHaveTitle('활동 명함')
+  await expect(page.getByRole('banner').getByRole('link')).toHaveAccessibleName('활동 선택')
   await page.getByRole('radio', { name: /e스포츠/ }).check()
   await page.getByRole('link', { name: '명함 보러 가기' }).click()
   await expect(page.getByRole('heading', { name: 'e스포츠' })).toBeVisible()
@@ -36,11 +38,11 @@ test('동의 후 명함을 만들고 같은 브라우저에서 다시 찾는다'
       .getByLabel('좋아하는 것 ' + (i + 1), { exact: true })
       .fill(['단편집', '피아노', '수영'][i])
   }
-  await page.getByLabel(/인스타그램 아이디/).fill('@favelt.demo')
+  await page.getByLabel(/인스타그램 아이디/).fill('@spring.demo')
   await page.getByRole('button', { name: '명함 만들기' }).click()
   await expect(page.getByRole('heading', { name: '새봄' })).toBeVisible()
-  await expect(page.getByText('@favelt.demo', { exact: true })).toBeVisible()
-  await expect(page.getByRole('link', { name: '@favelt.demo' })).toHaveCount(0)
+  await expect(page.getByText('@spring.demo', { exact: true })).toBeVisible()
+  await expect(page.getByRole('link', { name: '@spring.demo' })).toHaveCount(0)
   await page.reload()
   await expect(page.getByText('내 명함', { exact: true })).toBeVisible()
   await page.getByRole('link', { name: '다른 명함 보기' }).click()

@@ -53,7 +53,7 @@ test('행사 선택과 엑셀 원문 대조 후 선택한 행사만 정리한다
         {
           env: {
             ...process.env,
-            FAVELT_EVENT_ID: configured,
+            CARD_EVENT_ID: configured,
             SUPABASE_SECRET_KEY: 'test-only',
             SUPABASE_URL: 'http://127.0.0.1:' + address.port,
           },
@@ -79,6 +79,7 @@ test('행사 선택과 엑셀 원문 대조 후 선택한 행사만 정리한다
     const files = await readdir(directory)
     expect(files).toHaveLength(3)
     for (const file of files) {
+      expect(file).toMatch(/^활동-명함-.*\.xlsx$/)
       const wb = new ExcelJS.Workbook()
       await wb.xlsx.readFile(join(directory, file))
       expect(wb.worksheets[0].getCell('C2').value).toBe(talk)
