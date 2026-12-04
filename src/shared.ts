@@ -1,16 +1,33 @@
-import { createClient } from '@supabase/supabase-js'
+import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { z } from 'zod'
 import { cardSchema, type Activity, type Details } from './cards'
 import project from './project.json'
 
-const client = createClient(project.url, project.publishableKey, {
-  auth: { detectSessionInUrl: false },
-})
+let client: SupabaseClient | undefined
+function persistentClient() {
+  try {
+    const storage = window.localStorage
+    const probe = 'favelt:probe:' + crypto.randomUUID()
+    storage.setItem(probe, '1')
+    const persisted = storage.getItem(probe) === '1'
+    storage.removeItem(probe)
+    if (!persisted) throw new Error()
+    client ??= createClient(project.url, project.publishableKey, {
+      auth: { detectSessionInUrl: false, storage },
+    })
+    return client
+  } catch {
+    throw new Error(
+      '내 명함을 기억하려면 브라우저의 사이트 저장 공간을 허용한 뒤 다시 시도해 주세요.',
+    )
+  }
+}
 const room = z.object({
   count: z.number().int().nonnegative(),
   mine: z.uuid().nullable(),
 })
 const snapshotSchema = z.object({
+  serverNow: z.iso.datetime({ offset: true }),
   endsAt: z.iso.datetime({ offset: true }),
   rooms: z.object({
     board: room.optional(),
@@ -21,8 +38,9 @@ const snapshotSchema = z.object({
 })
 export type Snapshot = z.infer<typeof snapshotSchema>
 
-let joining: Promise<void> | undefined
+let joining: Promise<SupabaseClient> | undefined
 async function join() {
+  const client = persistentClient()
   const { data, error } = await client.auth.getSession()
   if (error)
     throw new Error('브라우저 세션을 확인하지 못했어요. 다시 시도해 주세요.')
@@ -35,6 +53,7 @@ async function join() {
           : '익명 세션을 만들지 못했어요. 네트워크 연결을 확인해 주세요.',
       )
   }
+  return client
 }
 async function ready() {
   joining ??= (
@@ -42,7 +61,7 @@ async function ready() {
   ).finally(() => {
     joining = undefined
   })
-  await joining
+  return joining
 }
 export class ClosedEvent extends Error {}
 function failed(message: string): never {
@@ -53,7 +72,7 @@ function failed(message: string): never {
 export async function fetchRoom(event: string, activity?: Activity) {
   if (!z.uuid().safeParse(event).success)
     throw new ClosedEvent('행사 QR을 다시 확인해 주세요.')
-  await ready()
+  const client = await ready()
   const { data, error } = await client.rpc('favelt_room', {
     p_event: event,
     p_activity: activity?.id ?? null,
@@ -67,7 +86,7 @@ export async function createCard(
   details: Details,
   consent: boolean,
 ) {
-  await ready()
+  const client = await ready()
   const { data, error } = await client.rpc('favelt_save', {
     p_event: event,
     p_activity: activity.id,

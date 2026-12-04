@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import { ArrowRight } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import {
@@ -21,6 +21,13 @@ export function CardForm({
   save?: (details: Details, consent: boolean) => Promise<string>
 }) {
   const navigate = useNavigate()
+  const mounted = useRef(false)
+  useLayoutEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+    }
+  }, [])
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -53,8 +60,10 @@ export function CardForm({
       const id = save
         ? await save(details.data, data.get('consent') === 'on')
         : saveMine(activity, details.data).id
+      if (!mounted.current) return
       navigate('/' + activity.id + '/cards/' + id, { replace: true })
     } catch (cause) {
+      if (!mounted.current) return
       setSaving(false)
       setError(
         save && cause instanceof Error

@@ -41,7 +41,7 @@ export default function SharedEvent({
         clearTimeout(expiry)
         const close = () =>
           setState({ kind: 'error', closed: true, message: '종료된 행사예요.' })
-        const remaining = Date.parse(data.endsAt) - Date.now()
+        const remaining = Date.parse(data.endsAt) - Date.parse(data.serverNow)
         if (remaining <= 0) return close()
         expiry = setTimeout(
           remaining > 2_147_000_000 ? update : close,
